@@ -1,19 +1,22 @@
 """Django settings for VLSMatic."""
 
 import os
+import sys
 from pathlib import Path
 
-import dj_database_url
-from dotenv import dotenv_values, load_dotenv
+from dotenv import load_dotenv
+
+from .runtime import resolve_runtime, validate_production
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-APP_ENV = os.getenv("APP_ENV", "remote").strip().lower()
-if APP_ENV not in {"local", "remote"}:
-    raise ValueError("APP_ENV must be either 'local' or 'remote'.")
-IS_LOCAL = APP_ENV == "local"
+RUNTIME = resolve_runtime(BASE_DIR, command=sys.argv[1] if len(sys.argv) > 1 else None)
+APP_ENV = RUNTIME.requested_mode
+ACTIVE_DATABASE_MODE = RUNTIME.active_mode
+IS_LOCAL = ACTIVE_DATABASE_MODE == "local"
+IS_PRODUCTION = RUNTIME.production
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -30,15 +33,9 @@ if not SECRET_KEY:
 # Remote PostgreSQL can still be used from the local HTTP development server.
 # This explicit switch prevents inherited production variables from forcing
 # secure-only cookies onto http://127.0.0.1.
-LOCAL_HTTP = env_bool("LOCAL_HTTP", IS_LOCAL)
-# A checked-out developer's explicit local-file choice must not be shadowed by
-# a desktop launcher or inherited machine environment. Production deployments
-# do not contain this ignored file.
-local_http_file_value = dotenv_values(BASE_DIR / ".env").get("LOCAL_HTTP")
-if local_http_file_value is not None:
-    LOCAL_HTTP = str(local_http_file_value).strip().lower() in {"1", "true", "yes", "on"}
+LOCAL_HTTP = env_bool("LOCAL_HTTP", not IS_PRODUCTION)
 DEBUG = env_bool("DEBUG")
-ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "" if IS_PRODUCTION else "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -46,6 +43,9 @@ SUPABASE_PROFILE_BUCKET = os.getenv("SUPABASE_PROFILE_BUCKET", "profile-photos")
 PROFILE_PHOTO_STORAGE = os.getenv(
     "PROFILE_PHOTO_STORAGE", "local" if IS_LOCAL else "supabase"
 ).strip().lower()
+# Offline database modes must also make profile editing work offline.
+if IS_LOCAL:
+    PROFILE_PHOTO_STORAGE = "local"
 if PROFILE_PHOTO_STORAGE not in {"local", "supabase"}:
     raise ValueError("PROFILE_PHOTO_STORAGE must be either 'local' or 'supabase'.")
 
@@ -85,6 +85,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "vlsmatic.context_processors.static_asset_version",
+                "vlsmatic.context_processors.runtime_mode",
             ],
         },
     },
@@ -92,28 +93,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "vlsmatic.wsgi.application"
 
-if IS_LOCAL:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "local.sqlite3",
-        }
-    }
-else:
-    DATABASE_URL = os.environ["DATABASE_URL"]
-    DATABASES = {
-        "default": dj_database_url.parse(
-            DATABASE_URL,
-            conn_max_age=0,
-            conn_health_checks=True,
-            ssl_require=env_bool("DATABASE_SSL_REQUIRE"),
-        )
-    }
-
-# Supabase's transaction pooler (port 6543) does not support prepared
-# statements. Session-pooler and direct connections keep psycopg's defaults.
-if str(DATABASES["default"].get("PORT")) == "6543":
-    DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None
+DATABASES = {"default": RUNTIME.database}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -156,9 +136,19 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not LOCAL_HTTP
 CSRF_COOKIE_SECURE = not LOCAL_HTTP
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", not LOCAL_HTTP)
+# Render's internal HTTP probe must execute the query, rather than succeed on
+# an HTTPS redirect while the database is unavailable.
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0" if LOCAL_HTTP else "31536000"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not LOCAL_HTTP
 SECURE_HSTS_PRELOAD = not LOCAL_HTTP
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
+
+validate_production(
+    runtime=RUNTIME, secret_key=SECRET_KEY, debug=DEBUG, local_http=LOCAL_HTTP,
+    hosts=ALLOWED_HOSTS, origins=CSRF_TRUSTED_ORIGINS,
+    photo_storage=PROFILE_PHOTO_STORAGE, supabase_url=SUPABASE_URL,
+    supabase_key=SUPABASE_SECRET_KEY, ssl_redirect=SECURE_SSL_REDIRECT,
+)

@@ -19,7 +19,7 @@ The restarted server remains attached to this terminal. Press Ctrl+C to stop it.
 
 [CmdletBinding()]
 param(
-    [ValidateSet("local", "remote")]
+    [ValidateSet("auto", "local", "remote")]
     [string]$Environment,
     [ValidateRange(1024, 65535)]
     [int]$Port = 8000,
@@ -62,13 +62,14 @@ $selectedMode = if ($Environment) {
 } elseif ($configuredMode) {
     $configuredMode
 } else {
-    "remote"
+    "auto"
 }
+if (-not $Environment -and $env:APP_ENV) { $selectedMode = $env:APP_ENV }
 
 Write-Host "VLSMatic development-server diagnostic" -ForegroundColor Cyan
 Write-Host "Project:      $projectRoot"
 Write-Host "Python:       $python"
-Write-Host "Configured:   $(if ($configuredMode) { $configuredMode } else { 'not set; defaults to remote' })"
+Write-Host "Configured:   $(if ($configuredMode) { $configuredMode } else { 'not set; defaults to auto' })"
 Write-Host "Selected:     $selectedMode"
 Write-Host "URL:          http://127.0.0.1:$Port/"
 
@@ -81,13 +82,19 @@ try {
     & $python manage.py shell -c @"
 from django.conf import settings
 from django.contrib.auth import get_user_model
-db = settings.DATABASES['default']
-target = 'SQLite: ' + str(db.get('NAME')) if settings.APP_ENV == 'local' else 'PostgreSQL: ' + str(db.get('HOST'))
-print('APP_ENV:      ' + settings.APP_ENV)
-print('Database:     ' + target)
-print('Users:')
-for user in get_user_model().objects.order_by('username'):
-    print(f'  - {user.username} | active={user.is_active} | role={user.role} | password_usable={user.has_usable_password()}')
+from django.db import connection
+import sys
+print(settings.RUNTIME.message)
+try:
+    if 'accounts_user' not in connection.introspection.table_names():
+        print('Local tables will be initialized when the development server starts.')
+    else:
+        print('Users:')
+        for user in get_user_model().objects.order_by('username'):
+            print(f'  - {user.username} | active={user.is_active} | role={user.role} | password_usable={user.has_usable_password()}')
+except Exception:
+    print('[VLSMatic] Database connection failed. Check configuration and restart.')
+    sys.exit(1)
 "@
     if ($LASTEXITCODE -ne 0) {
         throw "Django could not connect using APP_ENV=$selectedMode."
@@ -100,6 +107,11 @@ for user in get_user_model().objects.order_by('username'):
 import os
 from getpass import getpass
 from django.contrib.auth import get_user_model
+from django.db import connection
+import sys
+if 'accounts_user' not in connection.introspection.table_names():
+    print('Start the development server to initialize the local database first.')
+    sys.exit(0)
 username = os.environ['VLSMATIC_DIAG_USERNAME']
 user = get_user_model().objects.filter(username=username).first()
 if user is None:
@@ -127,8 +139,8 @@ if ($listeners.Count -gt 0) {
         $commandLine = Get-ProcessCommandLine -ProcessId $listener.OwningProcess
         Write-Host "PID:          $($listener.OwningProcess)"
         Write-Host "Command:      $commandLine"
-        if ($commandLine -notmatch '(?i)manage\.py\s+runserver') {
-            Write-Warning "PID $($listener.OwningProcess) is not a verified Django runserver. This script will not stop it."
+        if ($commandLine -notmatch '(?i)manage\.py"?\s+runserver' -or $commandLine -notlike "*$projectRoot*") {
+            Write-Warning "PID $($listener.OwningProcess) is not a verified runserver for this project. This script will not stop it."
             if ($Restart) {
                 throw "Cannot restart safely while another application owns port $Port."
             }
@@ -148,7 +160,7 @@ if (-not $Restart) {
 
 foreach ($listener in $listeners) {
     $commandLine = Get-ProcessCommandLine -ProcessId $listener.OwningProcess
-    if ($commandLine -match '(?i)manage\.py\s+runserver') {
+    if ($commandLine -match '(?i)manage\.py"?\s+runserver' -and $commandLine -like "*$projectRoot*") {
         Write-Host "Stopping verified Django server PID $($listener.OwningProcess)..." -ForegroundColor Yellow
         Stop-Process -Id $listener.OwningProcess -Force -ErrorAction SilentlyContinue
     }
@@ -170,5 +182,15 @@ Write-Host "Starting VLSMatic with APP_ENV=$selectedMode" -ForegroundColor Green
 Write-Host "Press Ctrl+C to stop the server cleanly."
 Write-Host ""
 $env:APP_ENV = $selectedMode
-Set-Location $projectRoot
-& $python manage.py runserver "127.0.0.1:$Port"
+try {
+    Push-Location $projectRoot
+    & $python (Join-Path $projectRoot "manage.py") runserver "127.0.0.1:$Port"
+}
+finally {
+    Pop-Location
+    if ($null -eq $previousMode) {
+        Remove-Item Env:APP_ENV -ErrorAction SilentlyContinue
+    } else {
+        $env:APP_ENV = $previousMode
+    }
+}
