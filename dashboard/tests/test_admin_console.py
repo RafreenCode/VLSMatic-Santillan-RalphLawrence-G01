@@ -132,3 +132,71 @@ class UnifiedAdminConsoleTests(TestCase):
         self.assertRedirects(resp, reverse("dashboard:admin_user_detail", args=[created.username]))
         self.assertEqual(created.role, User.Role.USER)
         self.assertFalse(created.is_staff)
+        self.assertFalse(created.is_superuser)
+
+    def test_non_superuser_admin_cannot_escalate_created_or_promoted_users_to_superuser(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("dashboard:admin_user_change_role", args=[self.bob.username]))
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.role, User.Role.ADMIN)
+        self.assertTrue(self.bob.is_staff)
+        self.assertFalse(self.bob.is_superuser)
+
+        self.client.post(
+            reverse("dashboard:admin_user_create"),
+            {
+                "username": "non_su_admin",
+                "email": "nonsu@example.com",
+                "first_name": "Non",
+                "last_name": "Super",
+                "contact_number": "",
+                "role_record": User.Role.ADMIN,
+                "password1": "StrongPass!327",
+                "password2": "StrongPass!327",
+            },
+        )
+        created = User.objects.get(username="non_su_admin")
+        self.assertEqual(created.role, User.Role.ADMIN)
+        self.assertTrue(created.is_staff)
+        self.assertFalse(created.is_superuser)
+
+    def test_superuser_admin_grants_and_revokes_superuser_on_role_changes(self):
+        super_admin = User.objects.create_superuser(
+            username="real_super",
+            email="realsuper@example.com",
+            password=self.password,
+            role=User.Role.ADMIN,
+        )
+        self.client.force_login(super_admin)
+
+        # Creating an Administrator as a superuser grants is_staff and is_superuser.
+        self.client.post(
+            reverse("dashboard:admin_user_create"),
+            {
+                "username": "promoted_admin",
+                "email": "promoted@example.com",
+                "first_name": "Promoted",
+                "last_name": "Admin",
+                "contact_number": "",
+                "role_record": User.Role.ADMIN,
+                "password1": "StrongPass!327",
+                "password2": "StrongPass!327",
+            },
+        )
+        created = User.objects.get(username="promoted_admin")
+        self.assertEqual(created.role, User.Role.ADMIN)
+        self.assertTrue(created.is_staff)
+        self.assertTrue(created.is_superuser)
+
+        # Promoting an existing user via quick toggle grants superuser; demoting revokes both.
+        self.client.post(reverse("dashboard:admin_user_change_role", args=[self.bob.username]))
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.role, User.Role.ADMIN)
+        self.assertTrue(self.bob.is_staff)
+        self.assertTrue(self.bob.is_superuser)
+
+        self.client.post(reverse("dashboard:admin_user_change_role", args=[self.bob.username]))
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.role, User.Role.USER)
+        self.assertFalse(self.bob.is_staff)
+        self.assertFalse(self.bob.is_superuser)
