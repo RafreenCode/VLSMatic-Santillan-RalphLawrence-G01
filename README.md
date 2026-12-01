@@ -293,7 +293,7 @@ The following is the deployment runbook. Live provisioning and incognito verific
 4. Set `ALLOWED_HOSTS` to the actual assigned hostname and `CSRF_TRUSTED_ORIGINS` to its HTTPS origin. Examples: `your-service.onrender.com` and `https://your-service.onrender.com`. Save and redeploy if the hostname is assigned after initial creation.
 5. Keep the production settings listed below. For initial demo data, optionally set `SEED_DEMO=true` for a build, then remove it after successful seeding.
 6. Confirm Gunicorn starts and `/health/` succeeds. Test both roles in incognito: accounts, project CRUD, allocation, uploads, ownership restrictions, group controls, static assets, and custom 404. Verify saved data and photos survive redeployment.
-7. Replace the pending Deployment Link above with the verified URL and record the actual deployment date. Disable Vercel's Git auto-deployments in Vercel after Render is verified.
+7. Replace the pending Deployment Link above with the verified URL and record the actual deployment date.
 
 Production environment variables:
 
