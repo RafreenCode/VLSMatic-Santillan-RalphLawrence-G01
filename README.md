@@ -251,7 +251,7 @@ python manage.py createsuperuser
 python manage.py promote_admin USERNAME
 ```
 
-Django superuser status and the VLSMatic **Administrator** application role are distinct; run `promote_admin` to grant an account access to `/console/`.
+`promote_admin` assigns the VLSMatic **Administrator** role (`is_staff=True`, `is_superuser=True`) so promoted real accounts have full administrative and superuser privileges. Superuser administrators creating or promoting accounts in `/console/` also grant superuser status, whereas the public `demo_admin` account intentionally omits `is_staff` and `is_superuser` because its password is published above.
 
 ---
 

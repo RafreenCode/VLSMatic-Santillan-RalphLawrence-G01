@@ -1,3 +1,6 @@
+import io
+
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -44,3 +47,10 @@ class UnifiedAdminRoutingTests(TestCase):
         self.client.force_login(self.regular_user)
         response = self.client.get("/admin/", follow=True)
         self.assertEqual(response.status_code, 403)
+
+    def test_promote_admin_grants_admin_role_staff_and_superuser(self):
+        call_command("promote_admin", self.regular_user.username, stdout=io.StringIO())
+        self.regular_user.refresh_from_db()
+        self.assertEqual(self.regular_user.role, User.Role.ADMIN)
+        self.assertTrue(self.regular_user.is_staff)
+        self.assertTrue(self.regular_user.is_superuser)

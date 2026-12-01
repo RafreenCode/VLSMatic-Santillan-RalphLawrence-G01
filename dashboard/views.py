@@ -424,7 +424,13 @@ def _render_admin_user_detail(request, target_user, source_group=None):
             form.add_error("role_record", "At least one active administrator account must remain.")
         else:
             updated = form.save(commit=False)
-            updated.is_staff = new_role == User.Role.ADMIN
+            is_admin = new_role == User.Role.ADMIN
+            updated.is_staff = is_admin
+            if is_admin:
+                if request.user.is_superuser:
+                    updated.is_superuser = True
+            else:
+                updated.is_superuser = False
             try:
                 with transaction.atomic():
                     updated.save()
@@ -494,7 +500,7 @@ def admin_user_create(request):
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
-                new_user = form.save()
+                new_user = form.save(grant_superuser=request.user.is_superuser)
         except IntegrityError as error:
             if not is_unique_conflict(error):
                 raise
@@ -576,9 +582,15 @@ def admin_user_change_role(request, username):
         return redirect("dashboard:admin_user_detail", username=target_user.username)
 
     next_role = User.Role.USER if target_user.role == User.Role.ADMIN else User.Role.ADMIN
+    is_admin = next_role == User.Role.ADMIN
     target_user.role = next_role
-    target_user.is_staff = next_role == User.Role.ADMIN
-    target_user.save(update_fields=["role_record", "is_staff"])
+    target_user.is_staff = is_admin
+    if is_admin:
+        if request.user.is_superuser:
+            target_user.is_superuser = True
+    else:
+        target_user.is_superuser = False
+    target_user.save(update_fields=["role_record", "is_staff", "is_superuser"])
     role_label = "Administrator" if next_role == User.Role.ADMIN else "Regular User"
     messages.success(request, f"Changed @{target_user.username} role to {role_label}.")
     return redirect("dashboard:admin_user_detail", username=target_user.username)
