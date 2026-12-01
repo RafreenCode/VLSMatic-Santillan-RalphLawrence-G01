@@ -22,6 +22,8 @@
     </div>
   {% endif %}
   {% block layout %}{% endblock %}
+  {{ runtime_metadata|json_script:"vlsmatic-runtime" }}
+  <script src="{% static 'js/runtime-mode.js' %}{{ static_version_query }}" defer></script>
   <script src="{% static 'js/planning-studio.js' %}{{ static_version_query }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

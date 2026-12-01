@@ -4,6 +4,8 @@ from django.templatetags.static import static as static_url
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from .views import health
+
 
 class FaviconRedirectView(RedirectView):
     def get_redirect_url(self, *args, **kwargs):
@@ -12,6 +14,7 @@ class FaviconRedirectView(RedirectView):
 
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("favicon.ico", FaviconRedirectView.as_view(permanent=False)),
     path("admin/login/", RedirectView.as_view(pattern_name="dashboard:admin", permanent=False)),
     path("admin/", RedirectView.as_view(pattern_name="dashboard:admin", permanent=False)),

@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: vlsmatic
+    runtime: python
+    plan: free
+    repo: https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01
+    branch: main
+    buildCommand: bash scripts/render-build.sh
+    startCommand: gunicorn vlsmatic.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --access-logfile - --error-logfile -
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.7
+      - key: DEPLOYMENT_ENV
+        value: production
+      - key: APP_ENV
+        value: remote
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: LOCAL_HTTP
+        value: "False"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_REQUIRE
+        value: "True"
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      - key: PROFILE_PHOTO_STORAGE
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PROFILE_BUCKET
+        value: profile-photos

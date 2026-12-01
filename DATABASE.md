@@ -4,6 +4,10 @@ VLSMatic uses Django migrations as the source of truth for its PostgreSQL/Supaba
 
 ## Schema rules
 
+- Production always uses hosted PostgreSQL. Development `APP_ENV=auto` selects
+  PostgreSQL at startup or falls back to an independent `local.sqlite3` database;
+  local data and sessions are never synchronized with Supabase. Tests and database
+  maintenance commands require explicit `APP_ENV=local` or `APP_ENV=remote`.
 - Apply changes with `python manage.py makemigrations` and `python manage.py migrate`; do not edit production tables manually.
 - Update this document whenever a model, field, constraint, relationship, role, or storage behavior changes.
 - Django framework authentication, permission, session, content-type, admin-log, and migration tables remain present in addition to the six application entities.

@@ -2,9 +2,9 @@ name: Backend integrity
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
 
 jobs:
   postgres-tests:
@@ -24,6 +24,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      DEPLOYMENT_ENV: development
       APP_ENV: remote
       LOCAL_HTTP: "false"
       SECURE_SSL_REDIRECT: "false"
@@ -38,10 +39,32 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py migrate --noinput
       - run: python manage.py test --noinput -v 1
+      - name: Validate production configuration and static assets
+        env:
+          DEPLOYMENT_ENV: production
+          DEBUG: "false"
+          LOCAL_HTTP: "false"
+          SECURE_SSL_REDIRECT: "true"
+          DATABASE_URL: postgresql://vlsmatic:ci-only@db.example.com:5432/vlsmatic?sslmode=require
+          DATABASE_SSL_REQUIRE: "true"
+          ALLOWED_HOSTS: vlsmatic.example.com
+          CSRF_TRUSTED_ORIGINS: https://vlsmatic.example.com
+          PROFILE_PHOTO_STORAGE: supabase
+          SUPABASE_URL: https://ci-only.supabase.co
+          SUPABASE_SECRET_KEY: ci-only-storage-key
+        run: |
+          python manage.py check --deploy --fail-level WARNING
+          python manage.py collectstatic --noinput
+          gunicorn --check-config vlsmatic.wsgi:application
+      - name: Run offline development tests
+        env:
+          APP_ENV: local
+          PROFILE_PHOTO_STORAGE: local
+        run: python manage.py test --noinput -v 1
