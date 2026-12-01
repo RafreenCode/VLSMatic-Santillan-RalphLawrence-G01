@@ -1,255 +1,314 @@
 # VLSMatic
 
-VLSMatic is an explainable and visual IPv4 subnet-planning system developed for CSIT327 – Information Management 2. The project uses full-stack Django: Django provides the backend, authentication, authorization, and server-rendered frontend through Django templates.
+VLSMatic is a full-stack Django IPv4 subnet-planning application built for **CSIT327 -- Information Management 2**. It provides account management, role-based workspaces, saved Variable Length Subnet Mask (VLSM) project planning, an interactive address-space visualizer with a synchronized inspector, and administrator oversight through server-rendered Django templates, HTML, CSS, and vanilla JavaScript.
 
-## Current project scope
-
-The PD4 milestone retains the Account Feature, saved VLSM planning, the existing address visualization, administrator tools, and PD3 hardening. Deployment targets Render with Supabase PostgreSQL.
-
-**Deployment Link: pending Render provisioning and public HTTPS verification.** Do not submit a guessed service URL. The repository includes the production configuration; hosting is complete only after the assigned URL passes the checks below.
-
-The Final SRS remains deferred until its template is available. The PD2/PD3 reports in `docs/` are not the Final SRS. The required final artifact will be `docs/VLSMatic-Santillan-RalphLawrence-G01-SRS.pdf`, with the deployment and repository links on its cover.
-
-### Core feature: VLSM project planning
-
-- Create, view, update, and delete user-owned network projects
-- Add, edit, and delete named subnet requirements with validated host counts
-- Validate IPv4 network boundaries and supported CIDR prefixes
-- Generate largest-first VLSM allocations without overlaps
-- Persist network addresses, masks, usable ranges, broadcasts, and capacities
-- Reject plans that exceed the selected base network without partial updates
-- Restrict regular users to their own records
-- Provide administrators with read-only project oversight and live statistics
-- Access the complete workflow through Django templates rather than Django Admin
-
-### Standard account features
-
-- Account registration with required-field, email, uniqueness, and password-confirmation validation
-- Secure password hashing through Django authentication
-- Login, POST-only logout, session handling, and clear user feedback
-- Protected pages that redirect anonymous users to the login page
-- Separate Regular User and Administrator dashboards
-- Server-side role authorization that prevents cross-role dashboard access
-- Profile viewing and editing, including persistent profile photos, for the currently authenticated user
-- PostgreSQL persistence through Supabase
-- Automated tests for registration, authentication, authorization, and profile ownership
-
-Explain Mode, scenario comparison, PDF reporting, and CSV/JSON exports are **future work**. The existing address visualization and inspector remain available; they do not constitute the deferred step-by-step Explain Mode.
-
-## Technology stack
-
-| Area | Technology |
+| Field | Details |
 | --- | --- |
-| Application | Python 3.14 and Django 6.1 |
-| Frontend | Django templates, HTML, and CSS |
-| Database | PostgreSQL through Supabase |
-| Image storage | Supabase Storage |
-| Authentication | Django authentication and database-backed sessions |
-| Static files | Django staticfiles and WhiteNoise |
-| Hosting | Render Free with Gunicorn |
-| Testing | Django test framework |
+| **Live Deployment** | [https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/](https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/) |
+| **Health Endpoint** | [https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/health/](https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/health/) |
+| **GitHub Repository** | [https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01](https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01) |
+| **Current Deployed Branch** | `develop` (final release merge and deployment from `main` remain pending) |
+| **Hosting Tier** | Render Free Web Service (Gunicorn) + Supabase PostgreSQL and Storage |
+| **Author** | Ralph Lawrence Santillan -- Section G01 (CSIT327) |
 
-Production uses hosted PostgreSQL exclusively. SQLite is available only for independent offline development data. React, Next.js, and Vue are not used.
+> **Availability Notice:** The live deployment runs on Render's Free tier and connects to Supabase Free. Render Free services sleep after inactivity (so the first request may take a brief cold start), and inactive Supabase Free projects may pause. Availability is not guaranteed always-on.
 
-## Project structure
+---
+
+## Table of Contents
+
+1. [Public Demonstration Accounts](#public-demonstration-accounts)
+2. [Application Capabilities](#application-capabilities)
+3. [Technology Stack](#technology-stack)
+4. [Project Structure](#project-structure)
+5. [Production Deployment (Render and Supabase)](#production-deployment-render-and-supabase)
+6. [Local Development Setup](#local-development-setup)
+7. [Development Database Modes](#development-database-modes)
+8. [Application Routes](#application-routes)
+9. [Testing and Verification Status](#testing-and-verification-status)
+10. [Known Issues](#known-issues)
+11. [Remaining Submission Work](#remaining-submission-work)
+12. [Development Workflow](#development-workflow)
+
+---
+
+## Public Demonstration Accounts
+
+The following intentionally public test accounts are seeded with `python manage.py seed_demo` for instructor review and live evaluation:
+
+| Role | Username | Password | Privileges |
+| --- | --- | --- | --- |
+| **Regular User** | `demo_student` | `Student-Demo-327!` | Standard workspace access; owns sample VLSM projects |
+| **Administrator** | `demo_admin` | `Admin-Demo-327!` | Application Administrator console access (no Django staff or superuser privileges) |
+
+**Seeded Sample Data:** Running `python manage.py seed_demo` (with explicit `APP_ENV=local` or `APP_ENV=remote`) idempotently creates the demonstration accounts, a workspace group, and a saved project named **PD4 Campus Network** (`192.168.10.0/24`) with named host requirements of **100**, **30**, and **10**. Rerunning preserves existing records; conflicting identities or altered credentials fail and roll back rather than overwriting accounts.
+
+---
+
+## Application Capabilities
+
+### Core Feature: VLSM Project Planning
+
+- **Project Management:** Create, view, update, and delete user-owned IPv4 network projects with validated base network addresses and CIDR prefixes (`/0` through `/30`).
+- **Subnet Requirements:** Add, edit, and delete named subnet requirements with validated host counts inside each project.
+- **Largest-First VLSM Allocation:** Computes non-overlapping subnet blocks ordered by largest host need first and persists each allocation's network address, prefix length, subnet mask, usable host range, broadcast address, and capacity.
+- **Atomic Plan Integrity:** Rejects plans that exceed the project boundary and rolls back without leaving partial allocations or corrupting the last valid plan.
+- **Planning Studio UI:** Interactive address-space visualization, synchronized subnet inspector, and allocation ledger delivered through Django templates and vanilla JavaScript.
+
+### Standard Account, Workspace, and Oversight Features
+
+- **Authentication:** Public registration (assigning the Regular User role), login, POST-only logout, database-backed sessions, and login protection on all workspace routes.
+- **Role-Based Dashboards:** Dedicated Regular User dashboard and unified Administrator Console (`/console/`) enforced by server-side role checks.
+- **Profile Management:** Authenticated profile editing with an interactive crop-and-zoom profile photo editor; server-side validation converts uploads to orientation-corrected `512x512` WebP images stored in Supabase Storage in production.
+- **Workspace Groups and Oversight:** Administrators can create and manage workspace groups, rotate or toggle join codes, manage memberships, regulate user accounts, and inspect user projects in read-only mode.
+
+### Reliability and Security Hardening (PD3)
+
+- Server-side form and model validation across all core and account workflows.
+- Strict ownership enforcement preventing cross-user access or modification via URL manipulation.
+- CSRF protection on every POST form and `@require_POST` enforcement on all state-changing endpoints.
+- Case-insensitive uniqueness constraints, parent-project-first row locking for concurrent allocations, administrator lockout protection, and branded custom `403`, `404`, and `500` error pages.
+
+### Deferred Future Work
+
+The following features are **not implemented** in the current release and remain deferred future work:
+
+- **Explain Mode** (interactive step-by-step binary and CIDR allocation walkthrough; the existing address-space visualization and synchronized inspector are part of the current Planning Studio and do not constitute Explain Mode)
+- **CSV and JSON exports**
+- **Printable PDF allocation reporting**
+- **Scenario comparison**
+
+---
+
+## Technology Stack
+
+| Layer | Technology / Exact Version (`requirements.txt`) |
+| --- | --- |
+| **Runtime** | Python `3.14` (`.python-version`: `3.14`; Render target: `3.14.7`) |
+| **Web Framework** | `Django==6.1.3` |
+| **Frontend** | Server-rendered Django templates, HTML, CSS, and vanilla JavaScript (no React, Next.js, or Vue) |
+| **Database Driver & Parsing** | `psycopg[binary]==3.3.2`, `dj-database-url==3.1.0` |
+| **Production Database** | PostgreSQL via Supabase (data and Django database-backed sessions) |
+| **Image Processing & Storage** | `Pillow==12.0.0`, Supabase Storage (`profile-photos` bucket) |
+| **Static Assets** | Django `staticfiles` and `whitenoise==6.11.0` |
+| **Production WSGI Server** | `gunicorn==27.0.1` (Linux / Render; `sys_platform != "win32"`) |
+| **Environment Loading** | `python-dotenv==1.2.1` |
+| **Testing** | Django test runner (`manage.py test`) |
+
+---
+
+## Project Structure
 
 ```text
-accounts/             Account model, forms, authentication, profile, and admin tools
-dashboard/            Role-based dashboard views, routes, authorization, and tests
-network_projects/     Project CRUD, subnet requirements, allocation service, and tests
-static/css/           Application styles
-templates/accounts/   Registration, login, profile, and shared account templates
-templates/dashboard/  Regular User and Administrator dashboard templates
-vlsmatic/             Django project settings and root URL configuration
-manage.py             Django management entry point
-requirements.txt      Python dependencies
-.env.example          Safe environment-variable template
+accounts/             Custom User/Role/WorkspaceGroup models, auth, profile, seed_demo, and tests
+dashboard/            Regular User dashboard, unified Admin Console, role decorators, and tests
+network_projects/     Project/requirement CRUD, VLSM allocation engine, integrity checks, and tests
+vlsmatic/             Django settings, root URL routing, WSGI entry point, and /health/ view
+templates/            Server-rendered HTML templates (accounts, dashboard, projects, 403/404/500)
+static/               CSS (including planning-studio.css), vanilla JS, and brand images
+scripts/              render-build.sh (Render Linux build) and dev-server.ps1 (Windows helper)
+docs/                 Historical PD2 and PD3 reports (Final SRS will be added here when ready)
+DATABASE.md           Detailed schema, constraints, relationships, and migration guide
+render.yaml           Reference Render service specification
+requirements.txt      Pinned Python dependencies
+.env.example          Safe environment-variable template (no real secrets)
 ```
 
-Detailed explanations of every current database table, relationship, constraint, and maintenance requirement are available in [DATABASE.md](DATABASE.md).
+For full table definitions, constraints, `on_delete` rules, and migration notes, see [DATABASE.md](DATABASE.md).
 
-## Prerequisites
+---
 
-Install the following before running the project locally:
+## Production Deployment (Render and Supabase)
+
+The live deployment at [https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/](https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/) was provisioned using a **manual Render Web Service setup** connected to GitHub, backed by Supabase PostgreSQL and Supabase Storage. (`render.yaml` is kept in the repository as reference configuration rather than the completed provisioning procedure.)
+
+> **Current Branch Note:** Render deployment logs show the live service currently deploys from `develop`. Merging the finalized increment into `main` and switching Render to deploy from `main` remains pending for final release.
+
+### Manual Render Web Service Configuration
+
+1. **Create a Web Service** in Render connected to `RafreenCode/VLSMatic-Santillan-RalphLawrence-G01` using the **Python** runtime on the **Free** plan.
+   - Currently deployed branch: `develop` (to be switched to `main` after the authorized final release merge).
+2. **Configure Commands and Health Check:**
+   - **Build Command:**
+     ```sh
+     bash scripts/render-build.sh
+     ```
+     The build script installs dependencies from `requirements.txt`, runs `python manage.py check --deploy --fail-level WARNING`, collects static files via WhiteNoise (`collectstatic --noinput`), applies migrations (`migrate --noinput`), and runs `python manage.py seed_demo` only when `SEED_DEMO=true`. Any failure halts deployment.
+   - **Start Command:**
+     ```sh
+     gunicorn vlsmatic.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --access-logfile - --error-logfile -
+     ```
+   - **Health Check Path:**
+     ```text
+     /health/
+     ```
+     Returns uncached HTTP `200` when the database responds, or a sanitized HTTP `503` otherwise.
+3. **Configure Production Environment Variables in Render:**
+
+   **Non-secret runtime settings:**
+   ```env
+   DEPLOYMENT_ENV=production
+   APP_ENV=remote
+   DEBUG=False
+   LOCAL_HTTP=False
+   DATABASE_SSL_REQUIRE=True
+   SECURE_SSL_REDIRECT=True
+   SECURE_HSTS_SECONDS=31536000
+   PROFILE_PHOTO_STORAGE=supabase
+   SUPABASE_PROFILE_BUCKET=profile-photos
+   ALLOWED_HOSTS=vlsmatic-santillan-ralphlawrence-g01.onrender.com
+   CSRF_TRUSTED_ORIGINS=https://vlsmatic-santillan-ralphlawrence-g01.onrender.com
+   ```
+
+   **Private credentials (supply only in Render's private environment settings -- never commit to Git or documentation):**
+   - `DJANGO_SECRET_KEY` -- unique random production secret key
+   - `DATABASE_URL` -- Supabase Session Pooler connection URL (port `5432`, SSL enabled)
+   - `SUPABASE_URL` -- Supabase project URL
+   - `SUPABASE_SECRET_KEY` -- server-only Supabase storage secret key (legacy `SUPABASE_SERVICE_ROLE_KEY` is accepted if `SUPABASE_SECRET_KEY` is unset)
+
+   **Optional one-time seeding variable:** Set `SEED_DEMO=true` for an initial build to populate the public demo accounts and sample project, then remove or disable it after verification.
+
+4. **Production Guardrails:** When `DEPLOYMENT_ENV=production`, Django strictly rejects `APP_ENV=local`, `APP_ENV=auto`, `DEBUG=True`, `LOCAL_HTTP=True`, non-PostgreSQL databases, wildcard hosts, and missing Supabase storage credentials. Render terminates TLS and forwards `X-Forwarded-Proto: https`.
+
+### Supabase Setup
+
+- **Database:** Use the Supabase **Session Pooler** on port `5432` with SSL required (`sslmode=require`). The Transaction Pooler on port `6543` is also supported (prepared statements are automatically disabled on port `6543`). URL-encode reserved password characters inside `DATABASE_URL` (for example, `#` becomes `%23`).
+- **Profile-Photo Storage:** Create a public Storage bucket named `profile-photos` with a file-size limit of at least `5 MB`. All uploads are validated and written server-side; never expose `SUPABASE_SECRET_KEY` in templates, JavaScript, or Git.
+
+---
+
+## Local Development Setup
+
+### Prerequisites
 
 - Git
-- Python 3.14
-- PostgreSQL client libraries or PostgreSQL 18 command-line tools on Windows
-- Access to Supabase for remote development (optional for offline development)
+- Python `3.14`
+- PostgreSQL 18 command-line tools on Windows (recommended when using remote PostgreSQL or running local PostgreSQL concurrency tests)
+- Supabase credentials (optional -- not required for offline SQLite development)
 
-## Local setup
+### Step-by-Step Setup (Windows PowerShell)
 
-### 1. Clone the repository
+1. **Clone the repository:**
+   ```powershell
+   git clone https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
+   cd "VLSMatic-Santillan-RalphLawrence-G01"
+   ```
 
-```powershell
-git clone https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
-cd "VLSMatic-Santillan-RalphLawrence-G01"
-```
+2. **Create and activate a virtual environment:**
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
 
-### 2. Create and activate a virtual environment
+3. **Install dependencies:**
+   ```powershell
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   ```
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
+4. **Create `.env` from `.env.example`:**
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Generate a local secret key if needed:
+   ```powershell
+   python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+   ```
+   Never commit `.env`, database credentials, secret keys, or personal passwords.
 
-### 3. Install dependencies
+5. **Run explicit database maintenance (optional for local mode):**
+   Local SQLite migrations run automatically before development-server startup when SQLite is selected. Management commands such as `migrate`, `test`, `seed_demo`, and data import/export require an explicit mode (`local` or `remote`):
+   ```powershell
+   $env:APP_ENV="local"
+   python manage.py migrate
+   python manage.py seed_demo
+   ```
 
-```powershell
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+6. **Start the local development server:**
+   ```powershell
+   $env:APP_ENV="auto"
+   python manage.py runserver
+   ```
+   Open `http://127.0.0.1:8000/`. You can also inspect database connectivity and restart cleanly using the PowerShell helper:
+   ```powershell
+   .\scripts\dev-server.ps1
+   .\scripts\dev-server.ps1 -Restart -Environment auto
+   ```
 
-### 4. Create the local environment file
+### Windows PostgreSQL Client Fallback (`libpq`)
 
-Copy `.env.example` to `.env`:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Update `.env` with local values:
-
-```env
-DEPLOYMENT_ENV=development
-APP_ENV=auto
-DJANGO_SECRET_KEY=replace-with-a-generated-secret
-DEBUG=True
-ALLOWED_HOSTS=localhost,127.0.0.1
-CSRF_TRUSTED_ORIGINS=http://localhost:8000
-LOCAL_HTTP=True
-SECURE_SSL_REDIRECT=False
-SECURE_HSTS_SECONDS=0
-PROFILE_PHOTO_STORAGE=supabase
-```
-
-Automatic development mode tries an authenticated PostgreSQL connection with a five-second connection timeout at server startup. If remote configuration is missing or unavailable, it selects `local.sqlite3` and local photos in `media/`. Both are ignored by Git. Provide the Supabase values in `.env.example` to prefer remote development.
-
-Use `APP_ENV=local` to select offline data immediately. Use `APP_ENV=remote` to require PostgreSQL without fallback. Local and remote accounts, sessions, and plans are independent; no data is copied or synchronized. Restart the server to retry remote mode. The selected database remains fixed across requests and development reloads.
-
-PowerShell and the browser developer console report the requested and active modes. Browser metadata contains no credentials, database hosts, or connection URLs. Process environment variables take precedence over `.env`.
-
-Generate a Django secret key locally with:
-
-```powershell
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-Do not add quotation marks, angle brackets, or the variable name when copying values into an environment-variable field. URL-encode reserved password characters inside `DATABASE_URL`; for example, `#` becomes `%23`.
-
-Never commit `.env`, database credentials, Django secret keys, or private account passwords. Only dedicated public demonstration credentials belong in this README.
-
-### 5. Explicit database maintenance
-
-Tests, migrations, data import/export, and demo seeding require an explicit database mode. Development-server startup automatically applies local migrations when SQLite is selected; an initialization failure stops startup.
-
-```powershell
-$env:APP_ENV="local"
-python manage.py migrate
-```
-
-### 6. Run the application
-
-```powershell
-python manage.py runserver
-```
-
-Open `http://127.0.0.1:8000/` in a browser.
-
-To restore automatic mode after explicit maintenance, run `$env:APP_ENV="auto"` before starting the server. For PowerShell diagnostics and safe restart:
-
-```powershell
-.\scripts\dev-server.ps1
-.\scripts\dev-server.ps1 -Restart -Environment auto
-```
-
-The helper stops only a runserver whose command line identifies this project. Stop servers launched with a relative `manage.py` path using Ctrl+C in their original terminal when the helper cannot verify ownership.
-
-## Supabase configuration
-
-Use the Supabase Session Pooler connection on port `5432` for Render and persistent local development, with SSL enabled. The Transaction Pooler on `6543` remains supported; the application disables prepared statements on that port.
-
-A Supabase session-pooler URL generally follows this structure:
-
-```text
-postgresql://postgres.PROJECT_REFERENCE:URL_ENCODED_PASSWORD@POOLER_HOST:5432/postgres
-```
-
-Copy the connection details from the Supabase project dashboard. Do not copy real values into documentation or source files.
-
-### Profile-photo storage
-
-In the Supabase dashboard, open **Storage**, create a public bucket named `profile-photos`, and keep its file-size limit at or above 5 MB. The profile editor provides an interactive crop-and-zoom dialog; the server then validates the result, corrects its orientation, and stores it as an optimized 512-by-512 WebP image.
-
-Copy the project URL and secret key from Supabase into `.env` locally and Render environment variables for production. Keep the secret server-only: never place it in templates, JavaScript, screenshots, documentation values, or Git. The legacy `SUPABASE_SERVICE_ROLE_KEY` remains accepted when the new secret key is absent.
-
-## Windows PostgreSQL client setup
-
-If Windows Application Control blocks Psycopg's bundled binary, install the official PostgreSQL command-line tools and use the trusted system `libpq` implementation for the current PowerShell session:
+If Windows Application Control blocks Psycopg's bundled binary, prepend PostgreSQL 18's `bin` directory and use the Python `libpq` implementation in your current PowerShell session:
 
 ```powershell
 $env:Path = "C:\Program Files\PostgreSQL\18\bin;$env:Path"
 $env:PSYCOPG_IMPL = "python"
-python manage.py check
-python manage.py migrate
-python manage.py runserver
 ```
 
-## Accounts and roles
-
-### Dedicated public demonstration accounts
-
-Run `python manage.py seed_demo` with explicit `APP_ENV=local` or `APP_ENV=remote`. These accounts exist only in the selected database after seeding succeeds:
-
-| Role | Username | Test password |
-| --- | --- | --- |
-| Regular User | `demo_student` | `Student-Demo-327!` |
-| Administrator | `demo_admin` | `Admin-Demo-327!` |
-
-These are public test passwords, not personal credentials. The demo administrator has the application role without Django staff or superuser access. The command creates a group and a saved `192.168.10.0/24` plan with 100-, 30-, and 10-host requirements. Rerunning preserves existing records; conflicting identities or changed credentials fail and roll back the command rather than overwrite accounts.
-
-VLSMatic currently defines two application roles:
-
-- **Regular User:** assigned automatically during public registration; can access the Regular User dashboard and manage only their own profile.
-- **Administrator:** assigned through a trusted management command; can access the Administrator dashboard and staff functionality.
-
-Create a Django superuser:
+### Creating Administrative Accounts Locally
 
 ```powershell
 python manage.py createsuperuser
-```
-
-Assign an existing account the VLSMatic Administrator role:
-
-```powershell
 python manage.py promote_admin USERNAME
 ```
 
-A Django superuser is a permission level, while Administrator is the custom VLSMatic application role. Assign both when an account needs access to Django administration and the VLSMatic Administrator dashboard.
+Django superuser status and the VLSMatic **Administrator** application role are distinct; run `promote_admin` to grant an account access to `/console/`.
 
-## Application routes
+---
 
-| Route | Purpose |
+## Development Database Modes
+
+| `APP_ENV` Value | Behavior |
 | --- | --- |
-| `/register/` | Create a Regular User account |
-| `/login/` | Authenticate an existing account |
-| `/logout/` | End the active session through a POST request |
-| `/dashboard/` | Redirect to the dashboard for the authenticated role |
-| `/dashboard/user/` | Regular User dashboard and group join-code panel |
-| `/groups/join/` | Join an open workspace group via POST with a join code |
-| `/console/` | Unified Administrator Console (Overview, Groups, Users) |
-| `/console/groups/<slug>/` | Manage a workspace group, join code, members, and member projects |
-| `/console/users/<username>/` | Regulate a user account and inspect their projects (read-only) |
-| `/profile/` | View and update the authenticated user's profile |
-| `/projects/` | List the signed-in user's own network projects |
-| `/projects/new/` | Create a network project with live CIDR boundary validation |
-| `/projects/<slug>/` | Manage requirements and inspect saved VLSM allocation results |
-| `/admin/` | Redirects to the unified Administrator Console (`/console/`) |
-| `/health/` | Public, uncached database health: 200 or sanitized 503 |
+| `auto` | Attempts an authenticated remote PostgreSQL connection at startup (5-second timeout). If unavailable or unconfigured, falls back to independent `local.sqlite3` and local photos in `media/`. |
+| `local` | Explicitly selects offline `local.sqlite3` and local `media/` storage immediately. |
+| `remote` | Requires remote PostgreSQL with no fallback; startup fails if unreachable. |
 
-## Testing
+Key runtime rules:
 
-Run the complete Django test suite offline against an isolated local SQLite test database:
+- **Fixed per server run:** Database selection stays locked across HTTP requests and development auto-reloads. Restart the server to retry remote PostgreSQL.
+- **No synchronization:** Local SQLite and remote PostgreSQL maintain completely separate accounts, sessions, profile photos, and VLSM plans.
+- **Automatic local migration:** When development startup selects SQLite, local migrations run automatically before serving requests (startup aborts if initialization fails).
+- **Explicit command modes:** `test`, `migrate`, `seed_demo`, and data import/export commands reject `APP_ENV=auto` and require explicit `local` or `remote`.
+- **Production enforcement:** `DEPLOYMENT_ENV=production` rejects SQLite and `APP_ENV=auto`.
+- **Sanitized telemetry:** Both PowerShell output and the browser developer console display the requested and active runtime modes without exposing credentials, hostnames, or connection URLs.
+
+---
+
+## Application Routes
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/register/` | Public | Create a Regular User account |
+| `/login/` | Public | Authenticate an existing account |
+| `/logout/` | Authenticated (POST) | End the active session |
+| `/dashboard/` | Authenticated | Redirect to the role-appropriate dashboard |
+| `/dashboard/user/` | Regular User | Regular User dashboard and group join-code panel |
+| `/groups/join/` | Regular User (POST) | Join an open workspace group with a join code |
+| `/console/` | Administrator | Unified Administrator Console (Overview, Groups, Users) |
+| `/console/groups/<slug>/` | Administrator | Manage workspace groups, join codes, members, and member projects |
+| `/console/users/<username>/` | Administrator | Manage user accounts and inspect projects (read-only) |
+| `/profile/` | Authenticated | View and edit profile details and profile photo |
+| `/projects/` | Authenticated | List the signed-in user's network projects |
+| `/projects/new/` | Authenticated | Create a project with live CIDR boundary validation |
+| `/projects/<slug>/` | Project Owner / Admin (RO) | Manage subnet requirements and inspect saved VLSM allocations |
+| `/admin/` | Administrator | Redirects to the unified Administrator Console (`/console/`) |
+| `/health/` | Public | Uncached database health check (`200` OK or sanitized `503`) |
+
+---
+
+## Testing and Verification Status
+
+Automated test suites are organized across three directories:
+
+- `network_projects/tests/` -- VLSM allocation, forms, views, integrity, concurrency, migrations, and security
+- `accounts/tests/` -- registration, authentication, email integrity, profile, profile photos, admin, and error pages
+- `dashboard/tests/` -- authorization, admin console, workspace groups, context, and PD3 regressions
+
+### Running Tests Locally
+
+Always target an isolated test database; never point tests at production data.
+
+**Offline SQLite test suite:**
 
 ```powershell
 $env:APP_ENV="local"
@@ -261,10 +320,11 @@ $env:PROFILE_PHOTO_STORAGE="local"
 .\.venv\Scripts\python.exe manage.py test --noinput
 ```
 
-To run the full suite including PostgreSQL row-locking concurrency tests against an isolated local PostgreSQL instance:
+**Isolated local PostgreSQL suite (includes row-locking concurrency tests):**
 
 ```powershell
 $env:APP_ENV="remote"
+$env:DEPLOYMENT_ENV="development"
 $env:DATABASE_URL="postgresql://USER:PASSWORD@127.0.0.1:5432/postgres"
 $env:DATABASE_SSL_REQUIRE="False"
 $env:PROFILE_PHOTO_STORAGE="local"
@@ -274,83 +334,58 @@ $env:PSYCOPG_IMPL="python"
 .\.venv\Scripts\python.exe manage.py test --noinput
 ```
 
-Run Django configuration and migration drift checks:
+**System and migration drift checks:**
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 ```
 
-Tests must always use an isolated test database and must never target production data.
+### Verified Results
 
-## Render deployment
+- **GitHub Actions CI (`Python 3.14`):** Passed **150 tests** on PostgreSQL and **150 tests** on SQLite (with 1 expected PostgreSQL-specific concurrency skip on SQLite), along with migration drift checks, Linux production checks (`check --deploy --fail-level WARNING`), `collectstatic`, and `gunicorn --check-config`.
+- **Live Render Browser Verification:** **48 of 49** checks passed against the deployed Render service, confirming registration, both demo logins, VLSM allocation CRUD and rollback, ownership restrictions, CSRF protection, profile-photo upload and removal, POST-only logout, and custom 404 handling. Temporary test projects and photos were cleaned up after testing, and one temporary test account was deactivated.
+- **Production Schema Audit:** A read-only Supabase audit confirmed **29 applied migrations** and **0 pending migrations**.
+- **Unverified Scope:** Long-term uptime and data/photo persistence across an actual Render redeployment have not yet been verified.
 
-The following is the deployment runbook. Live provisioning and incognito verification remain pending until Render is connected and the service is created.
+---
 
-1. Merge tested work into `develop`, then merge a release PR from `develop` into `main`.
-2. Create a Render Blueprint from this repository's `main` branch using `render.yaml`. Use the Free web service and retain Supabase as the database.
-3. Supply the Supabase session-pooler `DATABASE_URL`, `SUPABASE_URL`, and server-only `SUPABASE_SECRET_KEY`. The Blueprint generates the Django secret.
-4. Set `ALLOWED_HOSTS` to the actual assigned hostname and `CSRF_TRUSTED_ORIGINS` to its HTTPS origin. Examples: `your-service.onrender.com` and `https://your-service.onrender.com`. Save and redeploy if the hostname is assigned after initial creation.
-5. Keep the production settings listed below. For initial demo data, optionally set `SEED_DEMO=true` for a build, then remove it after successful seeding.
-6. Confirm Gunicorn starts and `/health/` succeeds. Test both roles in incognito: accounts, project CRUD, allocation, uploads, ownership restrictions, group controls, static assets, and custom 404. Verify saved data and photos survive redeployment.
-7. Replace the pending Deployment Link above with the verified URL and record the actual deployment date.
+## Known Issues
 
-Production environment variables:
+- **Planning Studio Horizontal Overflow on Mobile (`390px` viewport):** At narrow mobile widths (`390px`), an absolutely positioned screen-reader `"Actions"` label escapes the allocation ledger's scroll container (`static/css/planning-studio.css`, around line `3544`), creating horizontal page overflow. Some mobile inspector IP addresses also wrap awkwardly.
+  - A browser-only experiment verified that adding `position: relative;` to `.allocation-scroll` removes the page overflow. This fix has **not** yet been applied to source or deployed.
 
-```text
-DEPLOYMENT_ENV=production
-APP_ENV=remote
-DJANGO_SECRET_KEY
-DATABASE_URL
-DATABASE_SSL_REQUIRE=True
-DEBUG=False
-LOCAL_HTTP=False
-ALLOWED_HOSTS
-CSRF_TRUSTED_ORIGINS
-SECURE_SSL_REDIRECT=True
-SECURE_HSTS_SECONDS=31536000
-SUPABASE_URL
-SUPABASE_SECRET_KEY
-SUPABASE_PROFILE_BUCKET=profile-photos
-PROFILE_PHOTO_STORAGE=supabase
-```
+---
 
-Build command: `bash scripts/render-build.sh`. It installs dependencies, checks production settings, collects static assets, applies hosted migrations, and optionally seeds demo data. Any failure stops deployment.
+## Remaining Submission Work
 
-Start command:
+All assessed commits, pushes, SRS additions, and the final release merge must be completed by **December 8, 2026, 11:59 PM Asia/Manila**.
 
-```sh
-gunicorn vlsmatic.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --access-logfile - --error-logfile -
-```
+| Item | Status | Notes |
+| --- | --- | --- |
+| **Final SRS PDF** | Pending | Waiting on the official SRS template. Must be committed as `docs/VLSMatic-Santillan-RalphLawrence-G01-SRS.pdf`, match the deployed system, list unimplemented items as future work, and include both the live Render URL and GitHub repository URL on the cover page. Existing PDFs in `docs/` are historical PD2 and PD3 reports, not the Final SRS. |
+| **Final Release from `main`** | Pending | Requires an authorized release PR from `develop` into `main` and switching the Render Web Service to deploy from `main`, followed by verifying persistence across a redeployment. |
+| **Mobile Overflow Fix** | Pending | Optional pre-release CSS fix for `.allocation-scroll` in `static/css/planning-studio.css` on a dedicated branch. |
+| **Final Form Submission** | Pending | Submit both the verified live Render deployment URL and GitHub repository URL through the assignment Google Form after incognito verification. |
 
-Gunicorn runs on Render Linux; Windows development uses Django's development server. Production rejects local/automatic mode, debug mode, insecure HTTP settings, non-PostgreSQL databases, wildcard hosts, and missing storage credentials. Render supplies the HTTPS proxy header trusted by Django.
+---
 
-CI runs PostgreSQL and SQLite tests on Python 3.14, checks migration drift, validates production settings, collects static files, and checks Gunicorn configuration. Production validation uses example credentials without connecting to Supabase.
+## Development Workflow
 
-Render Free may sleep and Supabase Free may pause inactive projects. Check availability until grades are released; wake the site before submission and allow for a cold start. See [Render's Django guide](https://render.com/docs/deploy-django), [free-service limits](https://render.com/docs/free), and [Supabase project pausing](https://supabase.com/docs/guides/platform/free-project-pausing).
+Do not commit directly to `main` or develop directly on `develop`.
 
-Before submission, confirm the public repository, the committed Final SRS, working test accounts, and the deployment in incognito. All assessed commits, pushes, the SRS, and the final `develop` into `main` merge must finish by **December 8, 2026, 11:59 PM Asia/Manila**.
+1. Sync local `develop`: `git checkout develop; git pull origin develop`.
+2. Create a focused work branch from `develop` (for example `docs/<topic>`, `fix/<issue>`, `hardening/<area>`, or `test/<area>`).
+3. Implement and test the change; update [DATABASE.md](DATABASE.md) in the same branch if models or migrations change.
+4. Commit with clear messages, push the branch, and open a pull request targeting `develop`.
+5. Wait for GitHub Actions checks to pass before merging into `develop`. Preserve merged work branches for audit history.
+6. Only when an entire increment is finalized and explicitly approved for release, merge `develop` into `main` through a release pull request.
 
-## Development workflow
+---
 
-Do not develop features, hardening fixes, or documentation changes directly on `main` or `develop`.
-
-1. Update your local `develop` branch (`git checkout develop; git pull origin develop`).
-2. Create a focused work branch from `develop` (for example `hardening/data-integrity`, `test/pd3-regression-coverage`, `fix/login-validation`, or `docs/pd3-report-and-readme`).
-3. Implement and test the change. If it modifies a model or migration, update [DATABASE.md](DATABASE.md) in the same branch.
-4. Commit with a clear message and push the work branch to GitHub.
-5. Open a pull request targeting `develop` and wait for GitHub Actions PostgreSQL checks to pass before merging.
-6. Preserve merged work branches for audit history.
-7. Once an entire increment is complete and verified on `develop`, open a release pull request from `develop` into `main`.
-
-Keep `main` deployable at all times and never commit secrets, `.env` files, or local database artifacts.
-
-## Project credit
+## Project Credit
 
 - **Developer:** Ralph Lawrence Santillan
 - **Section:** G01
-- **Course:** CSIT327 – Information Management 2
-
-## Repository
-
-[VLSMatic-Santillan-RalphLawrence-G01](https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01)
+- **Course:** CSIT327 -- Information Management 2
+- **Repository:** [VLSMatic-Santillan-RalphLawrence-G01](https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01)
