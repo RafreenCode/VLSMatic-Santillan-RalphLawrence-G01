@@ -104,7 +104,7 @@ vlsmatic/             Django settings, root URL routing, WSGI entry point, and /
 templates/            Server-rendered HTML templates (accounts, dashboard, projects, 403/404/500)
 static/               CSS (including planning-studio.css), vanilla JS, and brand images
 scripts/              render-build.sh (Render Linux build) and dev-server.ps1 (Windows helper)
-docs/                 Historical PD2 and PD3 reports (Final SRS will be added here when ready)
+docs/                 Final SDD/SRS PDF (VLSMatic-Santillan-RalphLawrence-G01-SDD.pdf), Progress Report, and historical PD2/PD3 reports
 DATABASE.md           Detailed schema, constraints, relationships, and migration guide
 render.yaml           Reference Render service specification
 requirements.txt      Pinned Python dependencies
@@ -137,7 +137,7 @@ Expect a Git version and `Python 3.14.x`. If `py` is unavailable but `python --v
 ### 2. Clone and enter the project (Windows PowerShell)
 
 ```powershell
-git clone --branch develop https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
+git clone https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
 cd "VLSMatic-Santillan-RalphLawrence-G01"
 Test-Path .\manage.py
 ```
@@ -224,7 +224,7 @@ Open PowerShell, `cd` into your checkout, repeat the settings block in step 4, t
 Install Git and Python 3.14 using the official links above or your operating system's supported package manager. Verify `git --version` and `python3.14 --version`. On Linux, install your distribution's matching Python 3.14 venv package if `venv`/`ensurepip` is unavailable; do not replace the system Python.
 
 ```sh
-git clone --branch develop https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
+git clone https://github.com/RafreenCode/VLSMatic-Santillan-RalphLawrence-G01.git
 cd VLSMatic-Santillan-RalphLawrence-G01
 test -f manage.py
 python3.14 -m venv .venv
@@ -335,12 +335,12 @@ Key runtime rules:
 
 The live deployment at [https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/](https://vlsmatic-santillan-ralphlawrence-g01.onrender.com/) was provisioned using a **manual Render Web Service setup** connected to GitHub, backed by Supabase PostgreSQL and Supabase Storage. (`render.yaml` is kept in the repository as reference configuration rather than the completed provisioning procedure.)
 
-> **Current Branch Note:** Render deployment logs show the live service currently deploys from `develop`. Merging the finalized increment into `main` and switching Render to deploy from `main` remains pending for final release.
+> **Production Branch:** The live Render Web Service deploys from the `main` branch and connects to Supabase PostgreSQL and Supabase Storage.
 
 ### Manual Render Web Service Configuration
 
 1. **Create a Web Service** in Render connected to `RafreenCode/VLSMatic-Santillan-RalphLawrence-G01` using the **Python** runtime on the **Free** plan.
-   - Currently deployed branch: `develop` (to be switched to `main` after the authorized final release merge).
+   - Deployed branch: `main`.
 2. **Configure Commands and Health Check:**
    - **Build Command:**
      ```sh
