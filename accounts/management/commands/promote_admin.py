@@ -17,5 +17,6 @@ class Command(BaseCommand):
 
         user.role = User.Role.ADMIN
         user.is_staff = True
-        user.save(update_fields=["role_record", "is_staff"])
-        self.stdout.write(self.style.SUCCESS(f"{user.username} is now a VLSMatic administrator."))
+        user.is_superuser = True
+        user.save(update_fields=["role_record", "is_staff", "is_superuser"])
+        self.stdout.write(self.style.SUCCESS(f"{user.username} is now a VLSMatic administrator and superuser."))

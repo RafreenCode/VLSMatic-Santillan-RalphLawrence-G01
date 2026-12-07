@@ -1,6 +1,10 @@
 from django.conf import settings
 
 
+def runtime_mode(_request):
+    return {"runtime_metadata": settings.RUNTIME.metadata}
+
+
 def static_asset_version(_request):
     """Append an automatic mtime query string to local static assets in DEBUG mode."""
     if not settings.DEBUG:

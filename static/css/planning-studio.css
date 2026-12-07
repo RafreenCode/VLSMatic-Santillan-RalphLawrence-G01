@@ -3542,6 +3542,7 @@ body.app-surface {
 }
 
 .allocation-scroll {
+  position: relative;
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
@@ -4049,6 +4050,12 @@ body.app-surface {
 
   .address-scale__hint {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .inspector-grid {
+    grid-template-columns: 1fr;
   }
 }
 

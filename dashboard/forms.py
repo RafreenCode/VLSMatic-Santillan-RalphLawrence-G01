@@ -84,9 +84,11 @@ class AdminUserCreateForm(UniqueEmailMixin, UserCreationForm):
             "contact_number": forms.TextInput(attrs={"placeholder": "+63 900 000 0000"}),
         }
 
-    def save(self, commit=True):
+    def save(self, commit=True, grant_superuser=False):
         user = super().save(commit=False)
-        user.is_staff = user.role_record_id == User.Role.ADMIN
+        is_admin = user.role_record_id == User.Role.ADMIN
+        user.is_staff = is_admin
+        user.is_superuser = bool(is_admin and grant_superuser)
         if commit:
             user.save()
         return user
