@@ -177,6 +177,8 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 Keep an existing `.env`; do not overwrite its private settings. It is ignored by Git. Shell environment variables override `.env` values. The following settings deliberately select offline development even if your shell or `.env` previously selected production:
 
+The new `.env` copied from `.env.example` starts with `APP_ENV=local`, so migrations and demo seeding also work in a fresh terminal. If you already have `.env` with `APP_ENV=auto`, keep it and use the explicit terminal setting below before running those commands.
+
 ```powershell
 $env:DEPLOYMENT_ENV="development"
 $env:RENDER="false"
@@ -257,6 +259,8 @@ $env:APP_ENV="auto"
 ```
 
 On macOS/Linux, use `export APP_ENV=auto` followed by `./.venv/bin/python manage.py runserver`. Inspect the printed **Active** mode before logging in. If you want guaranteed offline use without a remote connection attempt, keep `APP_ENV=local`.
+
+The commands above set `auto` only in the current terminal. To use it for future development-server sessions, change `APP_ENV=local` to `APP_ENV=auto` in your own `.env`. Before later migrations, seeding, or tests, set `APP_ENV=local` or `APP_ENV=remote` in that terminal to select the database explicitly.
 
 Only configure an authorized development PostgreSQL database for remote development; do not use production for tests or setup experiments. Remote mode needs a suitable secret key, database URL, and SSL configuration. The offline settings above keep photos local; remote Supabase photo storage requires separate credentials. SQLite and PostgreSQL do not synchronize accounts, passwords, sessions, photos, or projects. Seeding SQLite does not create accounts in PostgreSQL. Return to `APP_ENV=local` before local maintenance or tests; `auto` is rejected for those commands.
 
